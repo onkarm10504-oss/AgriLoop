@@ -1,0 +1,105 @@
+{% extends "portal/base.html" %}
+
+{% block title %}Register — AgriLoop{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-7">
+    <div class="card shadow-sm">
+      <div class="card-header bg-success text-white fw-bold">Create an AgriLoop User Account</div>
+      <div class="card-body">
+        <form method="post">
+          {% csrf_token %}
+          {% if form.non_field_errors %}
+            <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+          {% endif %}
+
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label">Username</label>
+              {{ form.username }}
+              <div class="text-danger small">{{ form.username.errors }}</div>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Full Name</label>
+              {{ form.full_name }}
+              <div class="text-danger small">{{ form.full_name.errors }}</div>
+            </div>
+            <div class="col-md-12">
+              <label class="form-label">Mobile Number (Optional)</label>
+              {{ form.phone }}
+            </div>
+
+            <div class="col-12"><hr class="my-1" /><strong class="small text-muted">Address Details</strong></div>
+
+            <div class="col-md-6">
+              <label class="form-label">District</label>
+              {{ form.district }}
+              <div class="text-danger small">{{ form.district.errors }}</div>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Sub-District (Taluka)</label>
+              {{ form.sub_district }}
+              <div class="text-danger small">{{ form.sub_district.errors }}</div>
+            </div>
+            <div class="col-md-7">
+              <label class="form-label">Village / Town</label>
+              {{ form.village }}
+              <div class="text-danger small">{{ form.village.errors }}</div>
+            </div>
+            <div class="col-md-5">
+              <label class="form-label">PIN Code</label>
+              {{ form.pincode }}
+              <div class="text-danger small">{{ form.pincode.errors }}</div>
+            </div>
+
+            <div class="col-12"><hr class="my-1" /></div>
+
+            <div class="col-md-6">
+              <label class="form-label">Password</label>
+              {{ form.password1 }}
+              <div class="text-danger small">{{ form.password1.errors }}</div>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Confirm Password</label>
+              {{ form.password2 }}
+              <div class="text-danger small">{{ form.password2.errors }}</div>
+            </div>
+          </div>
+
+          <button type="submit" class="btn btn-success w-100 mt-4">Register Account</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const districtMap = JSON.parse('{{ district_map_json|escapejs }}');
+  const districtSelect = document.getElementById("id_district");
+  const subDistrictSelect = document.getElementById("id_sub_district");
+
+  function updateSubDistricts() {
+    const selectedDistrict = districtSelect.value;
+    const previousValue = subDistrictSelect.value;
+    subDistrictSelect.innerHTML = '<option value="">-- Select Sub-District (Taluka) --</option>';
+
+    if (selectedDistrict && districtMap[selectedDistrict]) {
+      districtMap[selectedDistrict].forEach(function (taluka) {
+        const opt = document.createElement("option");
+        opt.value = taluka;
+        opt.textContent = taluka;
+        if (taluka === previousValue) {
+          opt.selected = true;
+        }
+        subDistrictSelect.appendChild(opt);
+      });
+    }
+  }
+
+  districtSelect.addEventListener("change", updateSubDistricts);
+  if (districtSelect.value) {
+    updateSubDistricts();
+  }
+</script>
+{% endblock %}

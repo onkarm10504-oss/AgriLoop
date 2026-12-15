@@ -1,0 +1,288 @@
+{% extends "portal/base.html" %}
+
+{% block title %}Admin Dashboard — AgriLoop{% endblock %}
+
+{% block extra_head %}
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+{% endblock %}
+
+{% block content %}
+<div class="agri-hero p-4 mb-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+    <div>
+      <span class="agri-kicker mb-2"><i class="bi bi-shield-lock-fill"></i> Platform Operations &amp; Moderation</span>
+      <h1 class="h3 fw-bold mb-1">AgriLoop Administrator Console</h1>
+      <p class="text-secondary mb-0">Monitor platform activity, sustainability impact, registered farmer accounts, and active listings.</p>
+    </div>
+    <div class="d-flex gap-2">
+      <a href="{% url 'export_report_csv' %}" class="btn btn-primary-agri btn-sm">
+        <i class="bi bi-download me-1"></i> Export CSV Report
+      </a>
+      <a href="{% url 'requests_tracker' %}" class="btn btn-outline-dark btn-sm">
+        View All Orders
+      </a>
+    </div>
+  </div>
+</div>
+
+<!-- Top KPI Strip -->
+<div class="row g-3 mb-4 num-tabular">
+  <div class="col-6 col-lg-2">
+    <div class="agri-stat-box">
+      <div class="fs-3 fw-bold text-dark">{{ total_django_users }}</div>
+      <div class="small text-secondary">Accounts</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-2">
+    <div class="agri-stat-box">
+      <div class="fs-3 fw-bold text-success">{{ equipment_items|length }}</div>
+      <div class="small text-secondary">Equipment</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-2">
+    <div class="agri-stat-box">
+      <div class="fs-3 fw-bold text-success">{{ material_items|length }}</div>
+      <div class="small text-secondary">Materials</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-2">
+    <div class="agri-stat-box">
+      <div class="fs-3 fw-bold text-dark">{{ all_requests|length }}</div>
+      <div class="small text-secondary">Total Orders</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-2">
+    <div class="agri-stat-box">
+      <div class="fs-3 fw-bold text-warning">{{ estimated_residue_diverted_kg }} kg</div>
+      <div class="small text-secondary">Est. Residue Diverted</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-2">
+    <div class="agri-stat-box">
+      <div class="fs-3 fw-bold text-success">₹{{ estimated_booking_cost_savings_inr }}</div>
+      <div class="small text-secondary">Est. Rental Savings</div>
+    </div>
+  </div>
+</div>
+
+<div class="alert alert-warning small mb-4">
+  <strong>Prototype Estimate Notice:</strong> Diverted crop residue (<strong>{{ estimated_residue_diverted_kg }} kg</strong> from {{ recorded_material_kg }} kg completed exchanges) and estimated rental savings (<strong>₹{{ estimated_booking_cost_savings_inr }}</strong> across {{ completed_bookings }} completed bookings) are illustrative prototype estimates only.
+</div>
+
+<!-- Analytics Charts -->
+<div class="row g-4 mb-4">
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header fw-bold">Order Status Breakdown</div>
+      <div class="card-body">
+        <canvas id="statusChart" height="190"></canvas>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header fw-bold">Platform Inventory &amp; Activity</div>
+      <div class="card-body">
+        <canvas id="inventoryChart" height="190"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Registered Users Table with Admin Removal -->
+<div class="card mb-4">
+  <div class="card-header fw-bold">Registered User Profiles &amp; Addresses (MongoDB)</div>
+  <div class="table-responsive">
+    <table class="table table-sm table-hover mb-0 align-middle">
+      <thead>
+        <tr>
+          <th>Username</th>
+          <th>Full Name</th>
+          <th>Village</th>
+          <th>Sub-District</th>
+          <th>District</th>
+          <th>PIN Code</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for u in user_profiles %}
+          <tr>
+            <td class="fw-semibold">{{ u.username }}</td>
+            <td>{{ u.full_name }}</td>
+            <td>{{ u.address.village }}</td>
+            <td>{{ u.address.sub_district }}</td>
+            <td>{{ u.address.district }}</td>
+            <td class="num-tabular">{{ u.address.pincode }}</td>
+            <td>
+              {% if u.username != user.username %}
+                <form method="post" class="d-inline" onsubmit="return confirm('Remove user {{ u.username }}?');">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="delete_user" />
+                  <input type="hidden" name="target_username" value="{{ u.username }}" />
+                  <button type="submit" class="btn btn-sm btn-outline-danger py-0">Remove</button>
+                </form>
+              {% else %}
+                <span class="badge text-bg-secondary">Current Admin</span>
+              {% endif %}
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="7" class="text-secondary text-center py-3">No user profiles registered yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Listings Moderation -->
+<div class="row g-4 mb-4">
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header fw-bold">Manage Equipment Listings ({{ equipment_items|length }})</div>
+      <div class="table-responsive">
+        <table class="table table-sm table-hover mb-0 align-middle">
+          <thead>
+            <tr>
+              <th>Title</th>
+              <th>Owner</th>
+              <th>Rate</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for eq in equipment_items %}
+              <tr>
+                <td class="fw-semibold">{{ eq.title }}</td>
+                <td class="small text-secondary">{{ eq.owner_username|default:"—" }}</td>
+                <td class="num-tabular">₹{{ eq.rental_price_per_day }}/day</td>
+                <td>
+                  <form method="post" class="d-inline" onsubmit="return confirm('Remove this equipment listing?');">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="delete_equipment" />
+                    <input type="hidden" name="target_id" value="{{ eq.id_str }}" />
+                    <button type="submit" class="btn btn-sm btn-outline-danger py-0">Remove</button>
+                  </form>
+                </td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="4" class="text-secondary text-center py-3">No equipment listings.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header fw-bold">Manage Material Listings ({{ material_items|length }})</div>
+      <div class="table-responsive">
+        <table class="table table-sm table-hover mb-0 align-middle">
+          <thead>
+            <tr>
+              <th>Title</th>
+              <th>Owner</th>
+              <th>Stock</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for mat in material_items %}
+              <tr>
+                <td class="fw-semibold">{{ mat.title }}</td>
+                <td class="small text-secondary">{{ mat.owner_username|default:"—" }}</td>
+                <td class="num-tabular">{{ mat.quantity_kg }} kg</td>
+                <td>
+                  <form method="post" class="d-inline" onsubmit="return confirm('Remove this material listing?');">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="delete_material" />
+                    <input type="hidden" name="target_id" value="{{ mat.id_str }}" />
+                    <button type="submit" class="btn btn-sm btn-outline-danger py-0">Remove</button>
+                  </form>
+                </td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="4" class="text-secondary text-center py-3">No material listings.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Submitted Feedback -->
+<div class="card">
+  <div class="card-header fw-bold">Submitted Feedback &amp; Collection Notes ({{ feedback_list|length }})</div>
+  <div class="table-responsive">
+    <table class="table table-sm table-hover mb-0 align-middle">
+      <thead>
+        <tr>
+          <th>Item</th>
+          <th>Reviewer</th>
+          <th>Rating</th>
+          <th>Comment</th>
+          <th>Date</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for fb in feedback_list %}
+          <tr>
+            <td class="fw-semibold">{{ fb.item_title }}</td>
+            <td>{{ fb.reviewer }}</td>
+            <td class="text-warning fw-bold">★ {{ fb.rating }}/5</td>
+            <td class="small">{{ fb.comment|default:"—" }}</td>
+            <td class="small text-secondary">{{ fb.created_at }}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="5" class="text-secondary text-center py-3">No feedback entries recorded yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+  const chartData = {{ chart_data_json|safe }};
+
+  const statusCtx = document.getElementById("statusChart");
+  if (statusCtx && window.Chart) {
+    new Chart(statusCtx, {
+      type: "bar",
+      data: {
+        labels: chartData.labels,
+        datasets: [{
+          label: "Orders",
+          data: chartData.values,
+          backgroundColor: ["#2d8a5e", "#1f6343", "#143626", "#d99b00", "#dc3545"],
+          borderRadius: 6
+        }]
+      },
+      options: {
+        responsive: true,
+        plugins: { legend: { display: false } },
+        scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+      }
+    });
+  }
+
+  const invCtx = document.getElementById("inventoryChart");
+  if (invCtx && window.Chart) {
+    new Chart(invCtx, {
+      type: "doughnut",
+      data: {
+        labels: chartData.listing_labels,
+        datasets: [{
+          data: chartData.listing_values,
+          backgroundColor: ["#1f6343", "#d99b00", "#143626"]
+        }]
+      },
+      options: {
+        responsive: true,
+        plugins: { legend: { position: "bottom" } }
+      }
+    });
+  }
+</script>
+{% endblock %}

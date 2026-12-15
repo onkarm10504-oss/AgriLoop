@@ -1,0 +1,293 @@
+{% extends "portal/base.html" %}
+
+{% block title %}Order &amp; Request Tracker — AgriLoop{% endblock %}
+
+{% block content %}
+<h1 class="h3 fw-bold mb-1">Booking &amp; Exchange Order Tracker</h1>
+<p class="text-secondary mb-4">
+  You only see orders you placed or requests sent to your listings; when a listing owner accepts or cancels an order, the status updates immediately.
+</p>
+
+<div class="row g-4">
+  <div class="col-lg-7">
+    <form method="get" class="mb-3 d-flex flex-wrap gap-2">
+      <select name="scope" class="form-select w-auto">
+        <option value="involved" {% if scope_filter == "involved" %}selected{% endif %}>My Orders &amp; Incoming Requests</option>
+        <option value="my_sent" {% if scope_filter == "my_sent" %}selected{% endif %}>My Placed Orders</option>
+        <option value="incoming" {% if scope_filter == "incoming" %}selected{% endif %}>Requests Received (Owner)</option>
+        {% if user.is_staff %}
+          <option value="all" {% if scope_filter == "all" %}selected{% endif %}>All Platform Orders (Admin)</option>
+        {% endif %}
+      </select>
+      <select name="status" class="form-select w-auto">
+        <option value="">All Statuses</option>
+        {% for st in statuses %}
+          <option value="{{ st }}" {% if status_filter == st %}selected{% endif %}>{{ st|title }}</option>
+        {% endfor %}
+      </select>
+      <button type="submit" class="btn btn-secondary btn-sm">Filter</button>
+    </form>
+
+    {% for req in requests_list %}
+      <div class="card mb-3">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-start gap-2">
+            <div>
+              <h2 class="h5 fw-bold mb-1">{{ req.item_title }}</h2>
+              <p class="text-secondary small mb-1">
+                Type: <strong>{{ req.request_type }}</strong> |
+                Farmer: <strong>{{ req.requester_name }}</strong>
+                {% if req.owner_username %}| Owner: <strong>{{ req.owner_username }}</strong>{% endif %}
+                | Qty / Days: <strong class="num-tabular">{{ req.quantity_or_days }}</strong>
+              </p>
+              <p class="small text-secondary mb-1">
+                Fulfillment: <strong>{{ req.fulfillment_mode|default:"farm_pickup" }}</strong> |
+                Slot: <strong>{{ req.preferred_slot|default:"morning" }}</strong>
+                {% if req.start_date or req.end_date %}
+                  | Dates: <strong>{{ req.start_date }}</strong> to <strong>{{ req.end_date }}</strong>
+                {% endif %}
+              </p>
+              {% if req.notes %}<p class="small mb-2">{{ req.notes }}</p>{% endif %}
+            </div>
+            <span class="badge {% if req.status == 'accepted' or req.status == 'completed' %}text-bg-success{% elif req.status == 'cancelled' or req.status == 'rejected' %}text-bg-danger{% else %}text-bg-dark{% endif %}">
+              {{ req.status }}
+            </span>
+          </div>
+
+          <div class="agri-stepper my-2">
+            <span class="agri-step {% if req.status == 'submitted' %}is-active{% else %}is-done{% endif %}">
+              1. Submitted
+            </span>
+            <span class="agri-step {% if req.status == 'accepted' %}is-active{% elif req.status == 'completed' %}is-done{% endif %}">
+              2. Accepted
+            </span>
+            {% if req.status == 'cancelled' or req.status == 'rejected' %}
+              <span class="agri-step is-active bg-danger text-white">
+                3. {{ req.status|title }}
+              </span>
+            {% else %}
+              <span class="agri-step {% if req.status == 'completed' %}is-active{% endif %}">
+                3. Completed
+              </span>
+            {% endif %}
+          </div>
+
+          {% if req.request_type == "material_exchange" and req.requester_name == user.username %}
+            {% if req.status == "accepted" %}
+              <div class="alert alert-success py-2 px-3 small mb-2">
+                Owner status: <strong>Accepted</strong> by {{ req.owner_username|default:"material owner" }}.
+              </div>
+            {% elif req.status == "cancelled" %}
+              <div class="alert alert-danger py-2 px-3 small mb-2">
+                Owner status: <strong>Cancelled</strong> by {{ req.owner_username|default:"material owner" }}.
+              </div>
+            {% endif %}
+          {% endif %}
+
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-2">
+            {% if req.can_manage_status %}
+              <form method="post" class="d-flex gap-2 align-items-center flex-wrap">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="update_status" />
+                <input type="hidden" name="request_id" value="{{ req.id_str }}" />
+                <select name="status" class="form-select form-select-sm w-auto">
+                  {% for st in statuses %}
+                    <option value="{{ st }}" {% if req.status == st %}selected{% endif %}>{{ st|title }}</option>
+                  {% endfor %}
+                </select>
+                <button type="submit" class="btn btn-sm btn-outline-success">Update Status</button>
+              </form>
+            {% else %}
+              <span class="small text-secondary">
+                Waiting for owner (<strong>{{ req.owner_username }}</strong>) to accept or cancel.
+              </span>
+            {% endif %}
+
+            {% if req.status == "rejected" or req.status == "cancelled" %}
+              <a href="{% url 'matching' %}?mode={{ req.match_mode }}&near_me=1" class="btn btn-sm btn-outline-primary">
+                Find Alternative Matches →
+              </a>
+            {% endif %}
+          </div>
+
+          {% if req.status_history %}
+            <div class="mt-3 pt-2 border-top small text-secondary">
+              <strong>Order Timeline:</strong>
+              <ul class="mb-0 ps-3">
+                {% for h in req.status_history %}
+                  <li>{{ h.status|title }} by {{ h.by }} ({{ h.at }})</li>
+                {% endfor %}
+              </ul>
+            </div>
+          {% endif %}
+
+          {% if req.status == "completed" %}
+            <div class="mt-3 pt-2 border-top">
+              {% if req.feedback %}
+                <div class="small text-success">
+                  <strong>Your Feedback:</strong> ★ {{ req.feedback.rating }}/5 — {{ req.feedback.comment|default:"No note added" }}
+                </div>
+              {% else %}
+                <form method="post" class="row g-2 align-items-center">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="submit_feedback" />
+                  <input type="hidden" name="request_id" value="{{ req.id_str }}" />
+                  <input type="hidden" name="item_title" value="{{ req.item_title }}" />
+                  <div class="col-auto">{{ feedback_form.rating }}</div>
+                  <div class="col">{{ feedback_form.comment }}</div>
+                  <div class="col-auto">
+                    <button type="submit" class="btn btn-sm btn-warning text-dark">Save Feedback</button>
+                  </div>
+                </form>
+              {% endif %}
+            </div>
+          {% endif %}
+        </div>
+      </div>
+    {% empty %}
+      <div class="alert alert-secondary">No orders found for your account.</div>
+    {% endfor %}
+  </div>
+
+  <div class="col-lg-5">
+    <div class="card">
+      <div class="card-header fw-bold">Place Booking or Material Order</div>
+      <div class="card-body">
+        {% if selected_listing_meta %}
+          <div class="alert alert-info py-2 px-3 small mb-3">
+            <div><strong>Selected Item:</strong> {{ selected_listing_meta.title }}</div>
+            {% if selected_listing_meta.owner_username %}
+              <div><strong>Seller / Owner:</strong> {{ selected_listing_meta.owner_username }}</div>
+            {% endif %}
+            {% if selected_listing_meta.quantity_kg is not None %}
+              <div><strong>Available Stock:</strong> {{ selected_listing_meta.quantity_kg }} kg</div>
+            {% elif selected_listing_meta.rental_price_per_day is not None %}
+              <div><strong>Daily Rate:</strong> ₹{{ selected_listing_meta.rental_price_per_day }}/day</div>
+            {% endif %}
+          </div>
+        {% endif %}
+
+        <form method="post">
+          {% csrf_token %}
+          <input type="hidden" name="listing_id" id="id_listing_id" value="{{ selected_listing_id }}" />
+
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Order Type</label>
+            <select name="request_type" id="id_request_type" class="form-select">
+              <option value="material_exchange" {% if selected_request_type == "material_exchange" %}selected{% endif %}>Material Exchange</option>
+              <option value="equipment_booking" {% if selected_request_type == "equipment_booking" %}selected{% endif %}>Equipment Booking</option>
+            </select>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Quick Pick Existing Listing</label>
+            <select id="id_quick_listing" class="form-select">
+              <option value="">-- Or pick an existing item --</option>
+              <optgroup label="Materials">
+                {% for m in available_materials %}
+                  <option value="{{ m.id_str }}" data-type="material_exchange" data-title="{{ m.title }}" {% if selected_listing_id == m.id_str %}selected{% endif %}>
+                    {{ m.title }} ({{ m.quantity_kg }} kg — Owner: {{ m.owner_username }})
+                  </option>
+                {% endfor %}
+              </optgroup>
+              <optgroup label="Equipment">
+                {% for e in available_equipment %}
+                  <option value="{{ e.id_str }}" data-type="equipment_booking" data-title="{{ e.title }}" {% if selected_listing_id == e.id_str %}selected{% endif %}>
+                    {{ e.title }} (₹{{ e.rental_price_per_day }}/day — Owner: {{ e.owner_username }})
+                  </option>
+                {% endfor %}
+              </optgroup>
+            </select>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Item Title</label>
+            <input
+              type="text"
+              name="item_title"
+              id="id_item_title"
+              value="{{ selected_item_title|default:form.item_title.value|default:'' }}"
+              class="form-control"
+              placeholder="Equipment or material name"
+              required
+            />
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Requester Name</label>
+            <input type="text" name="requester_name" value="{{ user.username }}" class="form-control" readonly />
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Quantity (kg) or Rental Days</label>
+            <input
+              type="number"
+              name="quantity_or_days"
+              min="1"
+              value="{{ form.quantity_or_days.value|default:'' }}"
+              class="form-control"
+              placeholder="Enter kg for material or days for equipment"
+              required
+            />
+          </div>
+
+          <div class="row g-2 mb-3">
+            <div class="col-6">
+              <label class="form-label small fw-semibold">Fulfillment Mode</label>
+              <select name="fulfillment_mode" class="form-select">
+                <option value="farm_pickup">Farm / Collection Pickup</option>
+                <option value="owner_delivery">Owner / Local Delivery</option>
+              </select>
+            </div>
+            <div class="col-6">
+              <label class="form-label small fw-semibold">Preferred Slot</label>
+              <select name="preferred_slot" class="form-select">
+                <option value="morning">Morning (07:00 – 11:00)</option>
+                <option value="afternoon">Afternoon (12:00 – 16:00)</option>
+                <option value="evening">Evening (16:00 – 19:00)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="row g-2 mb-3">
+            <div class="col-6">
+              <label class="form-label small fw-semibold">Start Date (Optional)</label>
+              <input type="date" name="start_date" value="{{ form.start_date.value|default:'' }}" class="form-control" />
+            </div>
+            <div class="col-6">
+              <label class="form-label small fw-semibold">End Date (Optional)</label>
+              <input type="date" name="end_date" value="{{ form.end_date.value|default:'' }}" class="form-control" />
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Pickup / Delivery Notes</label>
+            <textarea name="notes" rows="2" class="form-control" placeholder="Pickup window or notes">{{ form.notes.value|default:'' }}</textarea>
+          </div>
+
+          <button type="submit" class="btn btn-primary-agri w-100">Place Order</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const quickPick = document.getElementById("id_quick_listing");
+  const titleInput = document.getElementById("id_item_title");
+  const listingIdInput = document.getElementById("id_listing_id");
+  const typeSelect = document.getElementById("id_request_type");
+
+  if (quickPick && titleInput && listingIdInput && typeSelect) {
+    quickPick.addEventListener("change", function () {
+      const opt = quickPick.options[quickPick.selectedIndex];
+      if (!opt || !opt.value) return;
+      listingIdInput.value = opt.value;
+      titleInput.value = opt.dataset.title || "";
+      if (opt.dataset.type) {
+        typeSelect.value = opt.dataset.type;
+      }
+    });
+  }
+</script>
+{% endblock %}

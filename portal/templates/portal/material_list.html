@@ -1,0 +1,129 @@
+{% extends "portal/base.html" %}
+
+{% block title %}Material Exchange — AgriLoop{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h1 class="h3 fw-bold mb-1">Agricultural Material Exchange</h1>
+    <p class="text-secondary mb-0">Source or list straw, husks, and crop residues for mulch, compost, or fodder.</p>
+  </div>
+  {% if near_loc %}
+    <a href="?near_me=1" class="btn btn-outline-success btn-sm">
+      <i class="bi bi-geo-alt-fill me-1"></i> Near Me ({{ near_loc }})
+    </a>
+  {% endif %}
+</div>
+
+<div class="card mb-4">
+  <div class="card-body">
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-md-3">
+        <label class="form-label small fw-semibold">Keyword</label>
+        <input type="text" name="q" value="{{ search_q }}" class="form-control" placeholder="Search crop residue" />
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small fw-semibold">Material Type</label>
+        <select name="type" class="form-select">
+          <option value="">All Materials</option>
+          <option value="straw" {% if selected_type == "straw" %}selected{% endif %}>Straw</option>
+          <option value="husk" {% if selected_type == "husk" %}selected{% endif %}>Husk</option>
+          <option value="crop_residue" {% if selected_type == "crop_residue" %}selected{% endif %}>Crop Residue</option>
+          <option value="other" {% if selected_type == "other" %}selected{% endif %}>Other</option>
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small fw-semibold">Intended Use</label>
+        <input type="text" name="intended_use" value="{{ intended_use }}" class="form-control" placeholder="Mulching, Fodder" />
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small fw-semibold">Location</label>
+        <input type="text" name="location" value="{{ location_filter }}" class="form-control" placeholder="Taluka / Village" />
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small fw-semibold">Sort By</label>
+        <select name="sort" class="form-select">
+          <option value="">Newest</option>
+          <option value="qty_desc" {% if sort_by == "qty_desc" %}selected{% endif %}>Quantity: High → Low</option>
+          <option value="qty_asc" {% if sort_by == "qty_asc" %}selected{% endif %}>Quantity: Low → High</option>
+        </select>
+      </div>
+      <div class="col-md-1 d-grid">
+        <button type="submit" class="btn btn-primary-agri">Filter</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-8">
+    <div class="row g-3">
+      {% for item in listings %}
+        <div class="col-md-6">
+          <div class="card card-hover h-100">
+            {% if item.photo_url %}
+              <img src="{{ item.photo_url }}" alt="{{ item.title }}" class="listing-thumb" />
+            {% endif %}
+            <div class="card-body d-flex flex-column">
+              <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                <span class="badge badge-harvest">{{ item.material_type }}</span>
+                <span class="fw-bold text-success num-tabular">{{ item.quantity_kg }} kg</span>
+              </div>
+
+              <h2 class="h5 fw-bold mb-1">{{ item.title }}</h2>
+              <p class="small text-secondary mb-2">
+                <i class="bi bi-geo-alt me-1"></i>{{ item.collection_location }}
+                {% if item.owner_username %} • Owner: <strong>{{ item.owner_username }}</strong>{% endif %}
+              </p>
+
+              <div class="small mb-2">
+                <span class="badge badge-leaf me-1">{{ item.condition }}</span>
+                <span class="text-secondary">Use: <strong>{{ item.intended_use }}</strong></span>
+              </div>
+
+              {% if item.collection_notes %}
+                <p class="small text-secondary mb-3">{{ item.collection_notes }}</p>
+              {% endif %}
+
+              <div class="mt-auto d-flex justify-content-between align-items-center gap-2 pt-2 border-top">
+                <a href="{% url 'requests_tracker' %}?type=material_exchange&listing_id={{ item.id_str }}&item={{ item.title|urlencode }}" class="btn btn-sm btn-primary-agri">
+                  Request Exchange
+                </a>
+                <a href="{% url 'toggle_watchlist' 'materials' item.id_str %}" class="btn btn-sm {% if item.is_saved %}btn-warning text-dark{% else %}btn-outline-secondary{% endif %}">
+                  <i class="bi {% if item.is_saved %}bi-bookmark-fill{% else %}bi-bookmark{% endif %}"></i>
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+      {% empty %}
+        <div class="col-12">
+          <div class="card p-4 text-center">
+            <p class="fw-semibold mb-1">No material lots matched your filters.</p>
+            <p class="small text-secondary mb-3">Reset filters or publish your own crop residue lot on the right.</p>
+            <div>
+              <a href="{% url 'material_list' %}" class="btn btn-sm btn-outline-secondary me-2">Reset Filters</a>
+              <a href="{% url 'matching' %}?mode=materials" class="btn btn-sm btn-primary-agri">Open Smart Matching</a>
+            </div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="card">
+      <div class="card-header fw-bold">
+        <i class="bi bi-plus-circle me-1 text-success"></i> List Crop Material
+      </div>
+      <div class="card-body">
+        <form method="post" enctype="multipart/form-data">
+          {% csrf_token %}
+          {{ form.as_p }}
+          <button type="submit" class="btn btn-primary-agri w-100">Publish Material</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

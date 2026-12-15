@@ -1,0 +1,306 @@
+{% extends "portal/base.html" %}
+
+{% block title %}My Dashboard — AgriLoop{% endblock %}
+
+{% block content %}
+<div class="agri-hero p-4 mb-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+    <div>
+      <span class="agri-kicker mb-2"><i class="bi bi-person-badge"></i> Farmer Workspace</span>
+      <h1 class="h3 fw-bold mb-1">Welcome, {{ profile.full_name|default:user.username }}</h1>
+      <p class="text-secondary mb-0">
+        <i class="bi bi-geo-alt-fill text-success me-1"></i>
+        {% if profile.address %}
+          {{ profile.address.village }}, {{ profile.address.sub_district }}, {{ profile.address.district }} — {{ profile.address.pincode }}
+        {% else %}
+          Complete your farm address below to improve local Smart Matching.
+        {% endif %}
+      </p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <a href="{% url 'equipment_list' %}" class="btn btn-warning text-dark btn-sm">
+        <i class="bi bi-plus-circle me-1"></i>Add Equipment
+      </a>
+      <a href="{% url 'material_list' %}" class="btn btn-primary-agri btn-sm">
+        <i class="bi bi-plus-circle me-1"></i>Add Material
+      </a>
+    </div>
+  </div>
+</div>
+
+<!-- KPI Summary Strip -->
+<div class="row g-3 mb-4 num-tabular">
+  <div class="col-6 col-md-3">
+    <div class="agri-stat-box">
+      <div class="fs-3 fw-bold text-success">{{ my_equipment|length }}</div>
+      <div class="small text-secondary">My Equipment</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="agri-stat-box">
+      <div class="fs-3 fw-bold text-success">{{ my_materials|length }}</div>
+      <div class="small text-secondary">My Material Lots</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="agri-stat-box">
+      <div class="fs-3 fw-bold text-dark">{{ incoming_material_requests|length }}</div>
+      <div class="small text-secondary">Incoming Orders</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="agri-stat-box">
+      <div class="fs-3 fw-bold text-warning">{{ recorded_material_kg|default:0 }} kg</div>
+      <div class="small text-secondary">Residue Exchanged</div>
+    </div>
+  </div>
+</div>
+
+<!-- Incoming Material Requests Action Queue -->
+{% if incoming_material_requests %}
+<div class="card mb-4 border-success">
+  <div class="card-header fw-bold d-flex justify-content-between align-items-center">
+    <span><i class="bi bi-inbox-fill text-success me-1"></i> Incoming Material Exchange Orders ({{ incoming_material_requests|length }})</span>
+    <a href="{% url 'requests_tracker' %}?scope=my_materials" class="small text-decoration-none">Open Full Tracker →</a>
+  </div>
+  <div class="card-body">
+    <div class="row g-3">
+      {% for r in incoming_material_requests %}
+        <div class="col-md-6">
+          <div class="border rounded-3 p-3 bg-light h-100 d-flex flex-column justify-content-between">
+            <div>
+              <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                <strong class="fs-6">{{ r.item_title }}</strong>
+                <span class="badge {% if r.status == 'accepted' or r.status == 'completed' %}text-bg-success{% elif r.status == 'cancelled' or r.status == 'rejected' %}text-bg-danger{% else %}text-bg-dark{% endif %}">
+                  {{ r.status }}
+                </span>
+              </div>
+              <div class="small text-secondary mb-2">
+                Buyer: <strong>{{ r.requester_name }}</strong> • Qty: <strong class="num-tabular">{{ r.quantity_or_days }} kg</strong>
+                • Slot: <strong>{{ r.preferred_slot|default:"morning" }}</strong>
+              </div>
+              {% if r.notes %}<p class="small mb-2">{{ r.notes }}</p>{% endif %}
+            </div>
+
+            {% if r.status != "completed" and r.status != "cancelled" %}
+              <form method="post" action="{% url 'requests_tracker' %}" class="d-flex gap-2 align-items-center pt-2 border-top">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="update_status" />
+                <input type="hidden" name="request_id" value="{{ r.id_str }}" />
+                <select name="status" class="form-select form-select-sm">
+                  <option value="accepted" {% if r.status == "accepted" %}selected{% endif %}>Accept</option>
+                  <option value="completed">Mark Completed</option>
+                  <option value="cancelled">Cancel Order</option>
+                </select>
+                <button type="submit" class="btn btn-sm btn-primary-agri">Apply</button>
+              </form>
+            {% endif %}
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<div class="row g-4 mb-4">
+  <!-- Profile & Address Card -->
+  <div class="col-lg-5">
+    <div class="card h-100">
+      <div class="card-header fw-bold">
+        <i class="bi bi-geo-alt me-1 text-success"></i> Profile &amp; Farm Location
+      </div>
+      <div class="card-body">
+        <form method="post">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="update_address" />
+          {{ addr_form.as_p }}
+          <button type="submit" class="btn btn-primary-agri w-100">Save Address &amp; Profile</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Placed Orders & Watchlist -->
+  <div class="col-lg-7">
+    <div class="card mb-4">
+      <div class="card-header fw-bold d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-bag-check me-1 text-success"></i> My Placed Orders ({{ my_requests|length }})</span>
+        <a href="{% url 'requests_tracker' %}?scope=my_sent" class="small text-decoration-none">View all →</a>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm table-hover mb-0 align-middle">
+          <thead>
+            <tr>
+              <th>Item</th>
+              <th>Type</th>
+              <th>Qty / Days</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for req in my_requests %}
+              <tr>
+                <td class="fw-semibold">{{ req.item_title }}</td>
+                <td class="small text-secondary">{{ req.request_type }}</td>
+                <td class="num-tabular">{{ req.quantity_or_days }}</td>
+                <td>
+                  <span class="badge {% if req.status == 'accepted' or req.status == 'completed' %}text-bg-success{% elif req.status == 'cancelled' or req.status == 'rejected' %}text-bg-danger{% else %}text-bg-secondary{% endif %}">
+                    {{ req.status }}
+                  </span>
+                </td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="4" class="text-secondary text-center py-3">No orders placed yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header fw-bold">
+        <i class="bi bi-bookmark-heart me-1 text-warning"></i> Saved Watchlist
+      </div>
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-md-6">
+            <h3 class="h6 fw-bold text-secondary">Saved Equipment ({{ saved_equipment|length }})</h3>
+            {% for eq in saved_equipment %}
+              <div class="border rounded p-2 mb-2 d-flex justify-content-between align-items-center">
+                <div class="small">
+                  <div class="fw-semibold">{{ eq.title }}</div>
+                  <div class="text-secondary">₹{{ eq.rental_price_per_day }}/day</div>
+                </div>
+                <a href="{% url 'equipment_list' %}" class="btn btn-sm btn-outline-success">View</a>
+              </div>
+            {% empty %}
+              <p class="small text-secondary mb-0">No saved equipment.</p>
+            {% endfor %}
+          </div>
+          <div class="col-md-6">
+            <h3 class="h6 fw-bold text-secondary">Saved Materials ({{ saved_materials|length }})</h3>
+            {% for mat in saved_materials %}
+              <div class="border rounded p-2 mb-2 d-flex justify-content-between align-items-center">
+                <div class="small">
+                  <div class="fw-semibold">{{ mat.title }}</div>
+                  <div class="text-secondary">{{ mat.quantity_kg }} kg</div>
+                </div>
+                <a href="{% url 'material_list' %}" class="btn btn-sm btn-outline-success">View</a>
+              </div>
+            {% empty %}
+              <p class="small text-secondary mb-0">No saved materials.</p>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- My Listed Equipment & Materials -->
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header fw-bold">My Listed Equipment ({{ my_equipment|length }})</div>
+      <div class="card-body">
+        {% for eq in my_equipment %}
+          <div class="border rounded-3 p-3 mb-3">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <strong>{{ eq.title }}</strong>
+              <span class="badge badge-leaf num-tabular">₹{{ eq.rental_price_per_day }}/day</span>
+            </div>
+            <form method="post" class="row g-2 align-items-end">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="edit_own_equipment" />
+              <input type="hidden" name="item_id" value="{{ eq.id_str }}" />
+              <div class="col-4">
+                <label class="form-label small mb-1">Rate (₹/day)</label>
+                <input type="number" name="rental_price_per_day" value="{{ eq.rental_price_per_day }}" class="form-control form-control-sm" />
+              </div>
+              <div class="col-4">
+                <label class="form-label small mb-1">From</label>
+                <input type="date" name="available_from" value="{{ eq.available_from }}" class="form-control form-control-sm" />
+              </div>
+              <div class="col-4">
+                <label class="form-label small mb-1">To</label>
+                <input type="date" name="available_to" value="{{ eq.available_to }}" class="form-control form-control-sm" />
+              </div>
+              <div class="col-12 d-flex justify-content-between pt-2">
+                <button type="submit" class="btn btn-sm btn-outline-success">Update</button>
+            </form>
+                <form method="post" onsubmit="return confirm('Delete this equipment listing?');">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="delete_own_equipment" />
+                  <input type="hidden" name="item_id" value="{{ eq.id_str }}" />
+                  <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                </form>
+              </div>
+          </div>
+        {% empty %}
+          <p class="small text-secondary mb-0">You have not listed any machinery yet.</p>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header fw-bold">My Listed Materials ({{ my_materials|length }})</div>
+      <div class="card-body">
+        {% for mat in my_materials %}
+          <div class="border rounded-3 p-3 mb-3">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <strong>{{ mat.title }}</strong>
+              <span class="badge badge-harvest num-tabular">{{ mat.quantity_kg }} kg ({{ mat.status }})</span>
+            </div>
+            <form method="post" class="row g-2 align-items-end">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="edit_own_material" />
+              <input type="hidden" name="item_id" value="{{ mat.id_str }}" />
+              <div class="col-5">
+                <label class="form-label small mb-1">Stock (kg)</label>
+                <input type="number" name="quantity_kg" value="{{ mat.quantity_kg }}" class="form-control form-control-sm" />
+              </div>
+              <div class="col-7">
+                <label class="form-label small mb-1">Intended Use</label>
+                <input type="text" name="intended_use" value="{{ mat.intended_use }}" class="form-control form-control-sm" />
+              </div>
+              <div class="col-12 d-flex justify-content-between pt-2">
+                <button type="submit" class="btn btn-sm btn-outline-success">Update</button>
+            </form>
+                <form method="post" onsubmit="return confirm('Delete this material listing?');">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="delete_own_material" />
+                  <input type="hidden" name="item_id" value="{{ mat.id_str }}" />
+                  <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                </form>
+              </div>
+          </div>
+        {% empty %}
+          <p class="small text-secondary mb-0">You have not listed any crop residue lots yet.</p>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const districtMap = {{ district_map_json|safe }};
+  const distSelect = document.getElementById("id_edit_district");
+  const subSelect = document.getElementById("id_edit_sub_district");
+
+  if (distSelect && subSelect) {
+    distSelect.addEventListener("change", function () {
+      const talukas = districtMap[distSelect.value] || [];
+      subSelect.innerHTML = "";
+      talukas.forEach(function (t) {
+        const opt = document.createElement("option");
+        opt.value = t;
+        opt.textContent = t;
+        subSelect.appendChild(opt);
+      });
+    });
+  }
+</script>
+{% endblock %}  

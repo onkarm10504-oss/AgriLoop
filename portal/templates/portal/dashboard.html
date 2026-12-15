@@ -1,0 +1,101 @@
+{% extends "portal/base.html" %}
+
+{% block title %}Impact Dashboard — AgriLoop{% endblock %}
+
+{% block content %}
+<h1 class="h3 mb-1">Platform Activity &amp; Impact Summary</h1>
+<p class="text-muted mb-4">
+  Recorded listings, request statuses, and clearly labeled prototype estimates.
+</p>
+
+<div class="row g-3 mb-4">
+  <div class="col-md-3">
+    <div class="card shadow-sm">
+      <div class="card-body">
+        <div class="text-muted small">Completed Bookings</div>
+        <div class="h3 mb-0">{{ completed_bookings }}</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card shadow-sm">
+      <div class="card-body">
+        <div class="text-muted small">Completed Exchanges</div>
+        <div class="h3 mb-0">{{ completed_exchanges }}</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card shadow-sm">
+      <div class="card-body">
+        <div class="text-muted small">Material Logged (Completed)</div>
+        <div class="h3 mb-0">{{ recorded_material_kg }} kg</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card shadow-sm border-warning">
+      <div class="card-body">
+        <div class="text-muted small">Estimated Savings (Prototype)</div>
+        <div class="h3 mb-0">₹{{ estimated_booking_cost_savings_inr }}</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4 mb-4">
+  <div class="col-lg-6">
+    <div class="card shadow-sm">
+      <div class="card-header bg-white fw-bold">Requests by Status</div>
+      <div class="card-body">
+        <canvas id="statusChart"></canvas>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card shadow-sm">
+      <div class="card-header bg-white fw-bold">Platform Records Overview</div>
+      <div class="card-body">
+        <canvas id="recordsChart"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="alert alert-warning">
+  <strong>Estimated Metrics &amp; Prototype Assumptions:</strong>
+  Estimated residue reuse diversion (<strong>{{ estimated_residue_diverted_kg }} kg</strong>) assumes 85% of completed material exchange quantities are reused rather than discarded, and estimated rental savings (<strong>₹{{ estimated_booking_cost_savings_inr }}</strong>) assume an illustrative ₹400 savings per completed booking. These figures are prototype estimates only and not verified field measurements.
+</div>
+
+<script>
+  const chartData = JSON.parse('{{ chart_data_json|escapejs }}');
+
+  new Chart(document.getElementById("statusChart"), {
+    type: "bar",
+    data: {
+      labels: chartData.labels,
+      datasets: [{
+        label: "Requests",
+        data: chartData.values,
+        backgroundColor: "#198754"
+      }]
+    },
+    options: {
+      responsive: true,
+      scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } }
+    }
+  });
+
+  new Chart(document.getElementById("recordsChart"), {
+    type: "doughnut",
+    data: {
+      labels: chartData.listing_labels,
+      datasets: [{
+        data: chartData.listing_values,
+        backgroundColor: ["#198754", "#0d6efd", "#ffc107"]
+      }]
+    },
+    options: { responsive: true }
+  });
+</script>
+{% endblock %}5

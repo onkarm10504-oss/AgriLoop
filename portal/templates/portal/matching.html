@@ -1,0 +1,182 @@
+{% extends "portal/base.html" %}
+
+{% block title %}Smart Matching — AgriLoop{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+  <div>
+    <h1 class="h3 mb-1">Smart Resource Matching</h1>
+    <p class="text-muted mb-0">
+      Transparent suitability ranking based on type, location, availability, price, or quantity.
+    </p>
+  </div>
+  {% if near_loc %}
+    <a href="?mode={{ mode }}&near_me=1" class="btn btn-outline-success btn-sm">
+      <i class="bi bi-geo-alt-fill me-1"></i> Rank Near Me ({{ near_loc }})
+    </a>
+  {% endif %}
+</div>
+
+<ul class="nav nav-pills mb-3">
+  <li class="nav-item">
+    <a class="nav-link {% if mode == 'equipment' %}active bg-success{% endif %}" href="?mode=equipment">
+      Equipment Matches
+    </a>
+  </li>
+  <li class="nav-item">
+    <a class="nav-link {% if mode == 'materials' %}active bg-success{% endif %}" href="?mode=materials">
+      Material Matches
+    </a>
+  </li>
+</ul>
+
+{% if mode == "equipment" %}
+  <form method="get" class="card card-body shadow-sm mb-4">
+    <input type="hidden" name="mode" value="equipment" />
+    <div class="row g-2">
+      <div class="col-md-3">
+        <select name="equipment_type" class="form-select">
+          <option value="">Any Equipment Type</option>
+          <option value="tractor" {% if criteria.equipment_type == "tractor" %}selected{% endif %}>Tractor</option>
+          <option value="sprayer" {% if criteria.equipment_type == "sprayer" %}selected{% endif %}>Sprayer</option>
+          <option value="tiller" {% if criteria.equipment_type == "tiller" %}selected{% endif %}>Tiller</option>
+          <option value="seed_drill" {% if criteria.equipment_type == "seed_drill" %}selected{% endif %}>Seed Drill</option>
+          <option value="other" {% if criteria.equipment_type == "other" %}selected{% endif %}>Other Machinery</option>
+        </select>
+      </div>
+      <div class="col-md-3">
+        <input
+          type="text"
+          name="location"
+          value="{{ criteria.location }}"
+          class="form-control"
+          placeholder="Preferred location"
+        />
+      </div>
+      <div class="col-md-2">
+        <input
+          type="number"
+          name="max_price"
+          value="{{ criteria.max_price|default:'' }}"
+          class="form-control"
+          placeholder="Max ₹/day"
+        />
+      </div>
+      <div class="col-md-2">
+        <input
+          type="date"
+          name="needed_date"
+          value="{{ criteria.needed_date }}"
+          class="form-control"
+        />
+      </div>
+      <div class="col-md-2 d-grid">
+        <button type="submit" class="btn btn-success">Rank Matches</button>
+      </div>
+    </div>
+  </form>
+{% else %}
+  <form method="get" class="card card-body shadow-sm mb-4">
+    <input type="hidden" name="mode" value="materials" />
+    <div class="row g-2">
+      <div class="col-md-3">
+        <select name="material_type" class="form-select">
+          <option value="">Any Material Type</option>
+          <option value="straw" {% if criteria.material_type == "straw" %}selected{% endif %}>Straw</option>
+          <option value="husk" {% if criteria.material_type == "husk" %}selected{% endif %}>Husk</option>
+          <option value="crop_residue" {% if criteria.material_type == "crop_residue" %}selected{% endif %}>Crop Residue</option>
+          <option value="other" {% if criteria.material_type == "other" %}selected{% endif %}>Other Farm By-Product</option>
+        </select>
+      </div>
+      <div class="col-md-3">
+        <input
+          type="text"
+          name="location"
+          value="{{ criteria.location }}"
+          class="form-control"
+          placeholder="Collection location"
+        />
+      </div>
+      <div class="col-md-2">
+        <input
+          type="number"
+          name="min_qty"
+          value="{{ criteria.min_quantity_kg|default:'' }}"
+          class="form-control"
+          placeholder="Min kg"
+        />
+      </div>
+      <div class="col-md-2">
+        <input
+          type="text"
+          name="intended_use"
+          value="{{ criteria.intended_use }}"
+          class="form-control"
+          placeholder="Intended use"
+        />
+      </div>
+      <div class="col-md-2 d-grid">
+        <button type="submit" class="btn btn-success">Rank Matches</button>
+      </div>
+    </div>
+  </form>
+{% endif %}
+
+{% for entry in ranked_items %}
+  <div class="card shadow-sm mb-3">
+    <div class="card-body">
+      {% if entry.listing.photo_url %}
+        <img
+          src="{{ entry.listing.photo_url }}"
+          alt="{{ entry.listing.title }}"
+          class="img-fluid rounded mb-3"
+          style="max-height: 180px; object-fit: cover;"
+        />
+      {% endif %}
+
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h2 class="h5 mb-0">{{ entry.listing.title }}</h2>
+        <span class="badge text-bg-success fs-6">Score: {{ entry.score }} / 100</span>
+      </div>
+
+      {% if mode == "equipment" %}
+        <p class="text-muted small mb-2">
+          Type: <strong>{{ entry.listing.equipment_type }}</strong> |
+          Location: <strong>{{ entry.listing.location }}</strong> |
+          Rate: <strong>₹{{ entry.listing.rental_price_per_day }}/day</strong>
+        </p>
+        <ul class="small mb-3">
+          {% for r in entry.reasons %}
+            <li>{{ r }}</li>
+          {% endfor %}
+        </ul>
+        <a
+          href="{% url 'requests_tracker' %}?type=equipment_booking&item={{ entry.listing.title|urlencode }}"
+          class="btn btn-outline-success btn-sm"
+        >
+          Request Booking
+        </a>
+      {% else %}
+        <p class="text-muted small mb-2">
+          Type: <strong>{{ entry.listing.material_type }}</strong> |
+          Quantity: <strong>{{ entry.listing.quantity_kg }} kg</strong> |
+          Location: <strong>{{ entry.listing.collection_location }}</strong>
+        </p>
+        <ul class="small mb-3">
+          {% for r in entry.reasons %}
+            <li>{{ r }}</li>
+          {% endfor %}
+        </ul>
+        <a
+          href="{% url 'requests_tracker' %}?type=material_exchange&item={{ entry.listing.title|urlencode }}"
+          class="btn btn-outline-primary btn-sm"
+        >
+          Request Exchange
+        </a>
+      {% endif %}
+    </div>
+  </div>
+{% empty %}
+  <div class="alert alert-secondary">No listings available to score yet.</div>
+{% endfor %}
+{% endblock %}

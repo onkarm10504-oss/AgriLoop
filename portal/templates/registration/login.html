@@ -1,0 +1,25 @@
+{% extends "portal/base.html" %}
+
+{% block title %}User Login — AgriLoop{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-5">
+    <div class="card shadow-sm">
+      <div class="card-header bg-success text-white fw-bold">Farmer / User Login</div>
+      <div class="card-body">
+        <form method="post">
+          {% csrf_token %}
+          {{ form.as_p }}
+          <button type="submit" class="btn btn-success w-100">Login to User Dashboard</button>
+        </form>
+        <hr />
+        <div class="d-flex justify-content-between small">
+          <a href="{% url 'register' %}">Create New Account</a>
+          <a href="{% url 'admin_login' %}" class="text-muted">Admin Login →</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

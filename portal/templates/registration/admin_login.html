@@ -1,0 +1,27 @@
+{% extends "portal/base.html" %}
+
+{% block title %}Admin Login — AgriLoop{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-5">
+    <div class="card shadow-sm border-dark">
+      <div class="card-header bg-dark text-white fw-bold">Administrator Login</div>
+      <div class="card-body">
+        <p class="text-muted small">
+          Sign in with an administrator account to manage users, listings, and platform activity.
+        </p>
+        <form method="post">
+          {% csrf_token %}
+          {{ form.as_p }}
+          <button type="submit" class="btn btn-dark w-100">Login to Admin Dashboard</button>
+        </form>
+        <hr />
+        <div class="small text-end">
+          <a href="{% url 'login' %}">← Back to User Login</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
